@@ -1,64 +1,94 @@
-networks:
-  backend_network:
-    driver: bridge
 services:
   nginx:
-    build: srcs/requirements/nginx
+    image: nginx
+    build: 
+      context: ./requirements/nginx
+      dockerfile: Dockerfile
     container_name: nginx
+    depends_on:
+      - wordpress
     ports:
       - "443:443"
     volumes:
       - wp_data:/var/www/html
-    depends_on:
-      - wordpress
     networks:
       - backend_network
     restart: unless-stopped
+
   wordpress:
-    build: srcs/requirements/wordpress
+    image: wordpress
+    build:
+      context: ./requirements/wordpress
+      dockerfile: Dockerfile
     container_name: wordpress
-    restart: unless-stopped
     depends_on:
       mariadb:
         condition: service_healthy
-    networks:
-      - backend_network
-    environment:
-      - DB_NAME=${DB_NAME}
-      - DB_ADMIN_USER=${DB_ADMIN_USER}
-      - DB_ADMIN_PASSWORD=${DB_ADMIN_PASSWORD}
-      - DB_HOST=${DB_HOST}
-      - WP_URL=${WP_URL}
-      - WP_TITLE=${WP_TITLE}
-      - WP_ADMIN_USER=${WP_ADMIN_USER}
-      - WP_ADMIN_PASSWORD=${WP_ADMIN_PASSWORD}
-      - WP_ADMIN_EMAIL=${WP_ADMIN_EMAIL}
-      - WP_USER=${WP_USER}
-      - WP_PASSWORD=${WP_PASSWORD}
-      - WP_EMAIL=${WP_EMAIL}
+    env_file:
+      - .env
+    secrets:
+      - db_password
+      - wp_admin_password
+      - wp_user_passwprd
     volumes:
       - wp_data:/var/www/html
-  mariadb:
-    build: srcs/requirements/mariadb
-    container_name: mariadb
-    restart: unless-stopped
     networks:
       - backend_network
-    environment:
-      - DB_NAME=${DB_NAME}
-      - DB_ADMIN_USER=${DB_ADMIN_USER}
-      - DB_USER=${DB_USER}
-      - DB_ROOT_PASSWORD=${DB_ROOT_PASSWORD}
-      - DB_USER_PASSWORD=${DB_USER_PASSWORD}
-      - DB_ADMIN_PASSWORD=${DB_ADMIN_PASSWORD}
+    restart: always
+
+  mariadb:
+    build: 
+      context: ./requirements/mariadb
+      dockerfile: Dockerfile
+    container_name: mariadb
+    env_file:
+      - .env
+    secrets:
+      - db_root_password
+      - db_password
+      - db_admin_password
     volumes:
-      - ./db_data:/var/lib/mysql
+      - db_data:/var/lib/mysql
+    networks:
+      - backend_network
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "--silent"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
+      test: ["CMD-SHELL", "mariadb-admin ping -h localhost -uroot -p$$(cat /run/secrets/db_root_password) --silent"]
+      interval: 100s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: always
+
+networks:
+  backend_network:
+    name: backend_network
+    driver: bridge
+
+
 volumes:
   db_data:
+    name: db_data
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /home/gahmed/data/mariadb
   wp_data:
+    name: wp_data
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /home/gahmed/data/wordpress
+
+secrets:
+  db_root_password:
+    file: ../secrets/db_root_password.txt
+  db_password:
+    file: ../secrets/db_password.txt
+  db_admin_password:
+    file: ../secrets/db_admin_password.txt
+  wp_admin_password:
+    file: ../secrets/wp_admin_password.txt
+  wp_user_passwprd:
+    file: ../secrets/wp_passwprd.txt
