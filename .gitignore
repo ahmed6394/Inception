@@ -1,1 +1,7 @@
-# Ignore environement files
+.env
+srcs/.env
+secrets/*
+!secrets/.gitkeep
+db_data/
+**/data/
+*.log
