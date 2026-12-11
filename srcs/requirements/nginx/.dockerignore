@@ -1,7 +1,5 @@
 .git
 .gitignore
-.env
-.env.*
-*.log
-*.tmp
-.DS_Store
+Dockerfile
+.dockerignore
+*.md

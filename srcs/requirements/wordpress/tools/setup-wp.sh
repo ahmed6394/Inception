@@ -1,36 +1,65 @@
 #!/bin/bash
+set -eu
 
-set -e
+: "${DB_NAME:?DB_NAME is required}"
+: "${DB_USER:?DB_USER is required}"
+: "${DB_HOST:?DB_HOST is required}"
+: "${WP_URL:?WP_URL is required}"
+: "${WP_TITLE:?WP_TITLE is required}"
+: "${WP_ADMIN_USER:?WP_ADMIN_USER is required}"
+: "${WP_ADMIN_EMAIL:?WP_ADMIN_EMAIL is required}"
+: "${WP_USER:?WP_USER is required}"
+: "${WP_EMAIL:?WP_EMAIL is required}"
 
-if [ ! -d "/var/www/html" ]; then
-  mkdir -p /var/www/html
-fi
+read_secret() {
+    local name="$1"
+    local path="/run/secrets/${name}"
+    if [ ! -f "${path}" ]; then
+        echo "Missing secret: ${path}" >&2
+        exit 1
+    fi
+    tr -d '\r\n' < "${path}"
+}
 
+DB_PASSWORD="$(read_secret db_password)"
+WP_ADMIN_PASSWORD="$(read_secret wp_admin_password)"
+WP_USER_PASSWORD="$(read_secret wp_user_password)"
+
+mkdir -p /var/www/html
 cd /var/www/html
 
-# Install wp-cli if not present
-if [ ! -f "/usr/local/bin/wp" ]; then
-    curl -O https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar
-    chmod +x wp-cli.phar
-    mv wp-cli.phar /usr/local/bin/wp
-fi
-
-echo "Waiting for MariaDB to be ready..."
-while ! mysqladmin ping -h ${DB_HOST} -u ${DB_ADMIN_USER} -p${DB_ADMIN_PASSWORD} --silent; do
-    sleep 3
+echo "Waiting for MariaDB..."
+until MYSQL_PWD="${DB_PASSWORD}" mariadb-admin ping -h"${DB_HOST}" -u"${DB_USER}" --silent >/dev/null 2>&1; do
+    sleep 2
 done
 
 if [ ! -f "wp-config.php" ]; then
+    echo "Setting up WordPress..."
     wp core download --allow-root --locale=en_US
-    wp config create --allow-root --dbname=${DB_NAME} --dbuser=${DB_ADMIN_USER} --dbpass=${DB_ADMIN_PASSWORD} --dbhost=${DB_HOST}:3306
-    wp core install --allow-root --url=${WP_URL} --title=${WP_TITLE} --admin_user=${WP_ADMIN_USER} --admin_password=${WP_ADMIN_PASSWORD} --admin_email=${WP_ADMIN_EMAIL}
-    wp user create "${WP_USER}" "${WP_EMAIL}" --user_pass="${WP_PASSWORD}" --role=author --allow-root
+
+    wp config create --allow-root \
+        --dbname="${DB_NAME}" \
+        --dbuser="${DB_USER}" \
+        --dbpass="${DB_PASSWORD}" \
+        --dbhost="${DB_HOST}:3306" \
+        --skip-check
+
+    wp core install --allow-root \
+        --url="${WP_URL}" \
+        --title="${WP_TITLE}" \
+        --admin_user="${WP_ADMIN_USER}" \
+        --admin_password="${WP_ADMIN_PASSWORD}" \
+        --admin_email="${WP_ADMIN_EMAIL}" \
+        --skip-email
+
+    if ! wp user get "${WP_USER}" --allow-root >/dev/null 2>&1; then
+        wp user create "${WP_USER}" "${WP_EMAIL}" --user_pass="${WP_USER_PASSWORD}" --role=author --allow-root
+    fi
 else
-    echo "Wordpress already configured!"
+    echo "WordPress already configured."
 fi
 
 chown -R www-data:www-data /var/www/html
-chmod -R 755 /var/www/html
 
-echo "php-fpm start..."
+echo "Starting php-fpm..."
 exec php-fpm8.4 -F -R

@@ -15,7 +15,7 @@ services:
       - wp_data:/var/www/html
     networks:
       - backend_network
-    restart: unless-stopped
+    restart: always
 
   wordpress:
     image: wordpress
@@ -31,7 +31,7 @@ services:
     secrets:
       - db_password
       - wp_admin_password
-      - wp_user_passwprd
+      - wp_user_password
     volumes:
       - wp_data:/var/www/html
     networks:
@@ -39,7 +39,8 @@ services:
     restart: always
 
   mariadb:
-    build: 
+    image: mariadb
+    build:
       context: ./requirements/mariadb
       dockerfile: Dockerfile
     container_name: mariadb
@@ -54,10 +55,10 @@ services:
     networks:
       - backend_network
     healthcheck:
-      test: ["CMD-SHELL", "mariadb-admin ping -h localhost -uroot -p$$(cat /run/secrets/db_root_password) --silent"]
-      interval: 100s
+      test: ["CMD-SHELL", "mariadb-admin --socket=/run/mysqld/mysqld.sock ping --silent"]
+      interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10
       start_period: 30s
     restart: always
 
@@ -92,5 +93,5 @@ secrets:
     file: ../secrets/db_admin_password.txt
   wp_admin_password:
     file: ../secrets/wp_admin_password.txt
-  wp_user_passwprd:
-    file: ../secrets/wp_passwprd.txt
+  wp_user_password:
+    file: ../secrets/wp_password.txt

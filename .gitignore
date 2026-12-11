@@ -1,7 +1,17 @@
+# Secrets / env
 .env
 srcs/.env
 secrets/*
 !secrets/.gitkeep
+!secrets/README.md
+
+# Local persistent data / runtime artifacts
 db_data/
-**/data/
+data/
 *.log
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,22 +1,22 @@
+NAME = inception
 COMPOSE = docker compose -f srcs/docker-compose.yml
-DATA_DIR = srcs/db_data
+DATA_DIR = /home/gahmed/data
 
-.PHONY: build up down clean restart
+all: up
 
 build:
-    $(COMPOSE) build
+	$(COMPOSE) build
 
 up:
-    mkdir -p $(DATA_DIR)
-    $(COMPOSE) up -d --build
+	mkdir -p $(DATA_DIR)/mariadb $(DATA_DIR)/wordpress
+	$(COMPOSE) up -d --build
 
 down:
-    $(COMPOSE) down
+	$(COMPOSE) down
 
 clean:
-    $(COMPOSE) down -v --rmi local
+	$(COMPOSE) down -v --rmi local --remove-orphans
 
-restart:
-    $(COMPOSE) down
-    mkdir -p $(DATA_DIR)
-    $(COMPOSE) up -d --build
+re: clean up
+
+.PHONY: all build up down clean re
