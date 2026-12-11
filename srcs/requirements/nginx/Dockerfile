@@ -1,20 +1,13 @@
 FROM debian:trixie
 
-#install nginx and openssl
 RUN apt-get update && apt-get upgrade -y && apt-get install -y \
     nginx \
-    openssl && rm -rf /var/lib/apt/lists/*
+    openssl \
+    && rm -rf /var/lib/apt/lists/*
 
-COPY nginx.conf /etc/nginx/nginx.conf
+COPY conf/nginx.conf /etc/nginx/nginx.conf
+COPY tools/entrypoint.sh /usr/local/bin/entrypoint.sh
 
-# create ssl directory
-RUN mkdir -p /etc/nginx/ssl
+RUN chmod +x /usr/local/bin/entrypoint.sh && sed -i 's/\r$//' /usr/local/bin/entrypoint.sh
 
-#Generate self signed SSL certificate
-RUN openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
-    -subj "/C=DE/ST=BW/L=Heilbronn/O=42HN/OU=Inception/CN=gahmed.42.fr" \
-    -keyout /etc/nginx/ssl/nginx.key \
-    -out /etc/nginx/ssl/nginx.crt
-
-
-CMD [ "nginx", "-g", "daemon off;" ]
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
