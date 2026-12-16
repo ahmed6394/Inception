@@ -3,6 +3,7 @@ FROM debian:trixie
 RUN apt-get update && apt-get upgrade -y && apt-get install -y \
     php-fpm \
     php-mysqli \
+    php-zip \
     curl \
     ca-certificates \
     mariadb-client \
